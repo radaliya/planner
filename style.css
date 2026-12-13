@@ -51,3 +51,10 @@ input:not([type=checkbox]),textarea,select{display:block;width:100%;border:1px s
 
 #backup{font-size:22px;padding:0;width:44px;color:#146647}
 @media(max-width:365px){header{font-size:17px;gap:4px}#home{padding:5px 9px}}
+
+#calendar{padding:12px 14px;background:white;border-radius:16px;margin-top:14px}
+#calendar button{background:#e4f1e8;color:#146647;font-size:15px}
+#calendar small{display:block;color:#526c61;margin-top:6px;font-size:14px}
+#calendar .row{padding:10px 0;gap:12px;font-size:15px}
+#calendar strong{font-variant-numeric:tabular-nums}
+#calendar button[hidden]{display:none}

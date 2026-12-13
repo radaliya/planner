@@ -103,6 +103,7 @@ function render(){
  $('h1').textContent=selected===today?'Сегодня':name[0].toUpperCase()+name.slice(1)
  $('#date').textContent=pretty(selected)
  $('#score').textContent='Выполнено '+tasks.filter(x=>x.done).length+' из '+tasks.length
+ document.dispatchEvent(new Event('planner-date'))
  const n=overdue().length
  $('#late').hidden=!n;$('#late').textContent='Просроченные ('+n+')'
  if(!tasks.length){
@@ -371,3 +372,130 @@ try{
  $('#backup').disabled=$('#add').disabled=$('#home').disabled=true
 }
 
+
+// Google Calendar. Данные и токен живут только в памяти вкладки.
+function calendarDay(events,date){
+ const a=+new Date(date+'T00:00:00'), b=+new Date(next(date,1)+'T00:00:00')
+ const time=t=>pad(new Date(t).getHours())+':'+pad(new Date(t).getMinutes())
+ const rows=[]
+ for(const e of events){
+   if(e.status==='cancelled')continue
+   if(e.start.date){
+     if(e.start.date<=date&&date<e.end.date)rows.push('Весь день')
+     continue
+   }
+   const start=Date.parse(e.start.dateTime),end=Date.parse(e.end.dateTime)
+   if(start<b&&end>a)rows.push((start<a?'00:00':time(start))+'–'+(end>=b?'24:00':time(end)))
+ }
+ return rows.sort((a,b)=>a===b?0:a==='Весь день'?-1:b==='Весь день'?1:a.localeCompare(b))
+}
+async function calendarWeek(token,date,signal){
+ const url=new URL('https://www.googleapis.com/calendar/v3/calendars/primary/events')
+ url.search=new URLSearchParams({
+   singleEvents:'true',showDeleted:'false',maxResults:'250',
+   fields:'nextPageToken,items(id,start,end,status)',
+   timeMin:new Date(date+'T00:00:00').toISOString(),
+   timeMax:new Date(next(date,7)+'T00:00:00').toISOString(),
+   timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone
+ })
+ const result=new Map()
+ for(;;){
+   const response=await fetch(url,{headers:{Authorization:'Bearer '+token},cache:'no-store',signal})
+   if(!response.ok)throw new Error(String(response.status))
+   const page=await response.json()
+   for(const event of page.items||[])result.set(event.id,event)
+   if(!page.nextPageToken)return [...result.values()]
+   url.searchParams.set('pageToken',page.nextPageToken)
+ }
+}
+function setupCalendar(clientId){
+ if(!clientId||location.origin!=='https://radaliya.github.io'||locked)return
+ const area=document.createElement('section')
+ area.id='calendar'
+ $('#list').before(area)
+ const controls=element(area,'div',null,'bar')
+ const connect=button(controls,'Загрузка Google…',authorize); connect.disabled=true
+ const stop=button(controls,'Отключить',()=>clear('Календарь отключён.'))
+ const info=element(area,'small','Только даты и время. Доступ на чтение.')
+ info.setAttribute('role','status')
+ const lines=element(area,'div')
+ stop.hidden=true
+ let events=[],token='',expires=0,request,expiryTimer,client
+ function draw(){
+   lines.replaceChildren()
+   for(const value of calendarDay(events,selected)){
+     const row=element(lines,'div',null,'row')
+     element(row,'strong',value)
+     element(row,'span','Событие календаря')
+   }
+ }
+ function clear(message){
+   clearTimeout(expiryTimer)
+   request?.abort()
+   token='';events=[];request=null
+   stop.hidden=true;connect.disabled=false
+   connect.textContent='Подключить Google Календарь'
+   info.textContent=message
+   draw()
+ }
+ function authorize(){
+   if(token)return sync()
+   if(!client)return
+   client.requestAccessToken()
+ }
+ async function sync(){
+   if(!token||request||document.hidden)return
+   if(Date.now()>=expires)return clear('Доступ истёк. Подключите календарь заново.')
+   const current=request=new AbortController()
+   const timer=setTimeout(()=>current.abort(),30000)
+   info.textContent='Обновляем календарь…'
+   try{
+     const fresh=await calendarWeek(token,now(),current.signal)
+     if(request!==current)return
+     events=fresh
+     draw()
+     info.textContent='За 7 дней — '+events.length+' · Обновлено в '+new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})
+   }catch(error){
+     if(request!==current)return
+     if(error.message==='401')clear('Доступ истёк. Подключите календарь заново.')
+     else info.textContent='Обновление не удалось. Данные могут устареть. Повторите попытку.'
+   }finally{
+     clearTimeout(timer)
+     if(request===current)request=null
+   }
+ }
+ function load(){
+   connect.disabled=true
+   const lib=document.createElement('script')
+   lib.src='https://accounts.google.com/gsi/client'
+   lib.onerror=()=>{
+     info.textContent='Не удалось загрузить вход Google.'
+     connect.disabled=false;connect.onclick=load;connect.textContent='Повторить загрузку'
+   }
+   lib.onload=()=>{
+     const scope='https://www.googleapis.com/auth/calendar.events.owned.readonly'
+     client=google.accounts.oauth2.initTokenClient({
+       client_id:clientId,scope,include_granted_scopes:false,
+       error_callback:()=>clear('Окно входа закрыто или заблокировано.'),
+       callback:r=>{
+         if(!r.access_token||!google.accounts.oauth2.hasGrantedAllScopes(r,scope))
+           return clear('Доступ к календарю не предоставлен.')
+         clear('')
+         token=r.access_token
+         const duration=Number(r.expires_in)*1000
+         expires=Date.now()+duration
+         expiryTimer=setTimeout(()=>clear('Доступ истёк. Подключите календарь заново.'),duration)
+         connect.textContent='Обновить';stop.hidden=false
+         sync()
+       }
+     })
+     connect.disabled=false;connect.onclick=authorize;connect.textContent='Подключить Google Календарь'
+   }
+   document.head.append(lib)
+ }
+ document.addEventListener('planner-date',draw)
+ document.addEventListener('visibilitychange',sync)
+ setInterval(sync,300000)
+ load()
+}
+setupCalendar('701357401581-3tcruj1dabq637c438s3705m8q36fr5l.apps.googleusercontent.com')
