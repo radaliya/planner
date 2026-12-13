@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Моя неделя</title>
+<link rel="stylesheet" href="style.css">
+<script defer src="script.js"></script>
+</head>
+<body>
+<main>
+<header><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="10" fill="#146647"/><path d="M7 16l6 6L25 10" stroke="white" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Моя неделя<button id="home">Сегодня</button><button id="backup" aria-label="Резервные копии" title="Резервные копии">⋯</button></header>
+<nav aria-label="Ближайшие семь дней"></nav>
+<section id="hero">
+<svg viewBox="0 0 600 180" preserveAspectRatio="none" aria-hidden="true">
+<path fill="#c6e4cc" d="M0 168Q150 110 276 135T470 98T600 81V180H0"/>
+<path fill="#91c6aa" d="M120 180Q300 126 404 138T600 85V180"/>
+<path fill="#549c80" d="M200 180Q280 144 413 157T600 116V180"/>
+<path fill="#246950" d="M335 180Q440 177 600 135V180"/>
+</svg>
+<svg class="trees" viewBox="0 0 200 180" aria-hidden="true">
+<circle cx="92" cy="63" r="28" fill="#ffd47a"/>
+<path d="M20 53q6-2 10 3 2-6 10-7M41 34q5-1 8 3 2-5 8-6" fill="none" stroke="#326452" stroke-width="2" stroke-linecap="round"/>
+<defs><path id="pine" d="M0 0L-11 34l6-3-11 25 8-3-13 27 19-4v12h4V76l19 4L8 53l8 3L5 31l6 3Z"/></defs>
+<use href="#pine" transform="translate(185 64) scale(.8)" fill="#478c70"/>
+<use href="#pine" transform="translate(155 42) scale(1.16)" fill="#246950"/>
+<use href="#pine" transform="translate(126 96) scale(.72)" fill="#194e40"/>
+</svg>
+<h1 tabindex="-1"></h1><div id="date"></div><div id="score"></div>
+</section>
+<p id="alert" role="alert">Если страница не загрузилась, откройте index.html в браузере вместе с файлами style.css и script.js.</p>
+<button id="late" hidden></button>
+<section id="list"></section>
+<footer><button class="primary" id="add">＋ Добавить дело</button></footer>
+</main>
+<dialog aria-labelledby="heading"><div id="panel"></div><p role="alert" id="error"></p></dialog>
+</body></html>

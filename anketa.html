@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Моя неделя · Анкета</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;padding:32px 16px 70px;max-width:680px;background:#f3f6f2;color:#193e37;font:17px/1.5 system-ui}
+h1{font-size:clamp(32px,8vw,46px);letter-spacing:-.05em;margin:8px 0}
+header,footer{padding:8px}
+small,#saved{font-size:14px;color:#41655c}
+progress{width:100%;accent-color:#147461;height:10px}
+fieldset{min-width:0;background:white;border:1px solid #dce5df;border-radius:20px;padding:18px;margin:18px 0}
+legend{float:left;width:100%;font-size:19px;font-weight:650;margin-bottom:12px}
+label{display:flex;align-items:center;gap:10px;padding:12px 8px;clear:both;border-radius:12px;cursor:pointer}
+label:has(:checked){background:#e2f5eb}
+input{accent-color:#13725b;width:19px;height:19px;flex:none;margin:0}
+b{font-size:13px;color:#12654e;background:#d9f4e3;border-radius:10px;padding:3px 7px;display:inline-block}
+textarea,button{width:100%;font:inherit;border-radius:12px;padding:12px}
+textarea{display:block;color:inherit;border:1px solid #cad9d2;resize:vertical;margin-top:12px;font-size:16px}
+button{border:0;background:#12634f;color:white;font-weight:600;cursor:pointer;min-height:54px}
+#saved{position:sticky;top:0;background:#f3f6f2;padding:8px;z-index:1}
+</style>
+<header><small>ЛИЧНЫЙ ПЛАНИРОВЩИК</small>
+<h1>Моя неделя</h1>
+Сегодняшние дела крупно, остальные дни рядом. Выберите по одному варианту или напишите свой ответ в комментарии. Пометка «советую» — моя рекомендация.</header>
+<div id="saved"><div id="count"></div><progress max="7" value="0"></progress></div>
+<main></main>
+<footer><button id="copy">Я ответил на всё</button>
+<p id="notice" role="status">Кнопка скопирует ответы и комментарии одним текстом. Вставьте его в чат.</p>
+<textarea hidden id="result" rows="10" aria-label="Все ответы" style="display:none"></textarea><button type="button" id="clearAnswers" style="background:white;color:#913927">Очистить ответы</button></footer>
+<script>
+const questions=[
+['Как показать неделю на телефоне?','Семь дат в ряд. Нажатие открывает дела выбранного дня крупно','Сегодня крупно, под ним остальные дни с короткими списками','Сегодня крупно, соседние дни видны по краям. Между днями можно листать'],
+['На какой срок вы обычно планируете?','На несколько недель с переключением между ними','Только на текущую неделю','На семь дней вперёд, начиная с сегодняшнего'],
+['Что нужно указывать при добавлении дела?','Только название, время по желанию','Только название, без времени','Название, время начала и окончания, заметку'],
+['Как упорядочить дела внутри дня?','Сначала по времени, затем дела без времени','Вручную, как в бумажном списке','Сначала важные, затем остальные'],
+['Что делать с незавершёнными делами в конце дня?','Оставлять на своей дате с возможностью перенести вручную','Автоматически переносить на следующий день','Утром предлагать выбрать, что перенести'],
+['Нужны ли повторяющиеся дела?','Да, каждый день или по выбранным дням недели','Нет, достаточно разовых дел','Достаточно кнопки для копирования дела на другую дату'],
+['Как показывать выполненные дела?','Зачёркивать и перемещать в конец списка','Зачёркивать и оставлять на месте','Скрывать в разделе «Выполнено»']
+]
+const $=id=>document.getElementById(id), key='week.survey.v1'
+let data=[]
+try{data=JSON.parse(localStorage.getItem(key))||[]}catch{}
+const groups=questions.map(([q,...options],i)=>{
+ const f=document.createElement('fieldset')
+ f.innerHTML='<legend>'+(i+1)+'. '+q+'</legend>'+options.map((a,j)=>'<label><input type="radio" name="q'+i+'" value="'+j+'"><span>'+a+(j?'':' <b>советую</b>')+'</span></label>').join('')+'<textarea rows="2" aria-label="Комментарий к вопросу '+(i+1)+'" placeholder="Комментарий или свой вариант"></textarea>'
+ if(data[i]?.choice!=null)f.querySelectorAll('input')[data[i].choice].checked=true
+ f.querySelector('textarea').value=data[i]?.note||''
+ document.querySelector('main').append(f)
+ return f
+})
+function save(){
+ data=groups.map(f=>({choice:f.querySelector(':checked')?.value,note:f.querySelector('textarea').value}))
+ const n=data.filter(a=>a.choice!=null||a.note.trim()).length
+ document.querySelector('progress').value=n
+ let status='Сохранено в этом браузере'
+ try{localStorage.setItem(key,JSON.stringify(data))}catch{status='Сохранение недоступно. Скопируйте ответы перед закрытием'}
+ $('count').textContent=n+' из '+groups.length+' · '+status
+}
+document.querySelector('main').oninput=()=>{save();$('result').style.display='none';$('notice').textContent='Нажмите кнопку, чтобы скопировать обновлённые ответы.'}
+save()
+$('copy').onclick=async()=>{
+ save()
+ const summary=questions.map(([q,...opts],i)=>{
+ const a=data[i]
+ return (i+1)+'. '+q+'\n'+(opts[a.choice]|| (a.note.trim()?'Свой вариант':'Без ответа'))+(a.note.trim()?'\nКомментарий: '+a.note.trim():'')
+ }).join('\n\n')
+ let ok=false
+ try{await navigator.clipboard.writeText(summary);ok=true}catch{
+ const area=$('result')
+ area.hidden=false;area.style.display='block';area.value=summary;area.focus();area.select()
+ try{ok=document.execCommand('copy')}catch{}
+ if(ok)area.style.display='none'
+ }
+ $('notice').textContent=ok?'Ответы скопированы. Вставьте их в чат.':'Браузер запретил копирование. Скопируйте выделенный текст вручную.'
+}
+
+$('clearAnswers').onclick=()=>{
+ if(!confirm('Удалить все ответы и комментарии этой анкеты из браузера?'))return
+ try{localStorage.removeItem(key)}catch{
+   $('notice').textContent='Не удалось удалить сохранённые ответы.'
+   return
+ }
+ for(const group of groups){
+   group.querySelectorAll('input').forEach(c=>c.checked=false)
+   group.querySelector('textarea').value=''
+ }
+ data=[]
+ $('result').value=''
+ $('result').style.display='none'
+ document.querySelector('progress').value=0
+ $('count').textContent='0 из '+groups.length
+ $('notice').textContent='Ответы удалены из этой анкеты. Буфер обмена не изменён.'
+}
+</script>
+</html>
